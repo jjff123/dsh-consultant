@@ -1,0 +1,6 @@
+- insert:
+    - id: consultant
+      name: '@local/dsh-consultant'
+      config:
+        maxTokens: 2600
+        timeoutMs: 180000

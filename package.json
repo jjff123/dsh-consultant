@@ -1,0 +1,26 @@
+{
+  "name": "@local/dsh-consultant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Second-opinion consultant tool: an independent advisor model reviews plans, drafts and conclusions before the agent commits.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
