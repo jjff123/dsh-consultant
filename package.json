@@ -1,7 +1,6 @@
 {
   "name": "@local/dsh-consultant",
   "version": "1.0.0",
-  "private": true,
   "description": "Second-opinion consultant tool: an independent advisor model reviews plans, drafts and conclusions before the agent commits.",
   "type": "module",
   "main": "index.js",
@@ -16,8 +15,34 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "consultant",
+    "second-opinion",
+    "review",
+    "agent"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jjff123/dsh-consultant.git"
+  },
+  "homepage": "https://github.com/jjff123/dsh-consultant#readme",
+  "bugs": {
+    "url": "https://github.com/jjff123/dsh-consultant/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --check index.js && node test/smoke.mjs"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
