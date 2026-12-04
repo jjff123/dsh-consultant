@@ -11,9 +11,60 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import { existsSync, readdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 export const name = 'consultant'
 export const inject = ['tools', 'systemPrompt', 'llm']
+
+/**
+ * Candidate builds of the schema library this deployment ships. The profile
+ * links this directory, so a bare specifier does not resolve from here; the
+ * running installation is the only reliable source.
+ */
+function schemaCandidates() {
+  const roots = [join(dirname(process.execPath), 'resources', 'app', 'dsh', 'node_modules', '@deepseek-ai', 'schemastery', 'lib')]
+  const profiles = join(homedir(), '.dsh', 'profiles')
+  try {
+    for (const profile of readdirSync(profiles)) {
+      roots.push(join(profiles, profile, 'node_modules', '@deepseek-ai', 'schemastery', 'lib'))
+    }
+  } catch { /* no profiles directory */ }
+  const candidates = []
+  for (const root of roots) {
+    for (const file of ['index.mjs', 'index.cjs', 'index.js']) candidates.push(join(root, file))
+  }
+  return candidates
+}
+
+/** Import the first reachable schema build, or nothing when this install exposes none. */
+async function loadSchema() {
+  for (const file of schemaCandidates()) {
+    try {
+      if (!existsSync(file)) continue
+      const loaded = await import(pathToFileURL(file).href)
+      if (typeof loaded.default === 'function') return loaded.default
+    } catch { /* try the next candidate */ }
+  }
+  return undefined
+}
+
+const z = await loadSchema()
+
+/**
+ * Editable settings surfaced in the model menu. The three live fields are
+ * volatile, so switching the advisor on or picking its route updates the
+ * running plugin instead of restarting it.
+ */
+export const Config = z?.object({
+  enabled: z.boolean().description('在模型菜单里开关顾问').default(true).volatile(),
+  provider: z.string().description('顾问使用的 provider，留空跟随会话').default('').volatile(),
+  model: z.string().description('顾问使用的 model，留空跟随会话').default('').volatile(),
+  maxTokens: z.number().step(1).min(256).max(16000).default(2600),
+  timeoutMs: z.number().step(1000).min(10000).max(600000).default(180000),
+})
 
 /** Upper bound for one advisory payload; longer input is cut with an explicit marker. */
 const MAX_INPUT = 16000
@@ -252,12 +303,29 @@ function number(value, fallback, min, max) {
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback
 }
 
+/** Read one configuration value, unwrapping the volatile reference the loader hands out. */
+function read(value, fallback) {
+  if (value !== null && typeof value === 'object' && typeof value.get === 'function') {
+    const current = value.get()
+    return current === undefined ? fallback : current
+  }
+  return value === undefined ? fallback : value
+}
+
 export function apply(ctx, config = {}) {
+  // Volatile fields are read per call so a menu change reaches the next consultation.
+  const live = () => {
+    const provider = read(config.provider, '')
+    const model = read(config.model, '')
+    return {
+      enabled: read(config.enabled, true) !== false,
+      provider: typeof provider === 'string' && provider.trim() ? provider.trim() : undefined,
+      model: typeof model === 'string' && model.trim() ? model.trim() : undefined,
+    }
+  }
   const settings = {
-    provider: typeof config.provider === 'string' ? config.provider : undefined,
-    model: typeof config.model === 'string' ? config.model : undefined,
-    maxTokens: number(config.maxTokens, 2600, 256, 16000),
-    timeoutMs: number(config.timeoutMs, 180000, 10000, 600000),
+    maxTokens: number(read(config.maxTokens, 2600), 2600, 256, 16000),
+    timeoutMs: number(read(config.timeoutMs, 180000), 180000, 10000, 600000),
   }
 
   ctx.tools.register({
@@ -319,7 +387,20 @@ export function apply(ctx, config = {}) {
     },
     async execute(args, exec) {
       const mode = MODES.has(args.mode) ? args.mode : 'advise'
-      const route = resolveRoute(ctx, exec, settings)
+      const state = live()
+      if (!state.enabled) {
+        return {
+          verdict: 'off',
+          headline: '咨询顾问已关闭',
+          answer: '',
+          findings: [],
+          blind_spots: [],
+          next_actions: ['在模型菜单的「咨询顾问」开关里打开后再次调用 consult'],
+          confidence: 0,
+          text: '咨询顾问已关闭：模型菜单里的「咨询顾问」开关处于关闭状态。需要第二意见时请先打开它；不需要时直接继续当前任务。',
+        }
+      }
+      const route = resolveRoute(ctx, exec, { provider: state.provider, model: state.model })
       if (!route) throw new Error('consultant: no model route available; set provider and model in the consultant plugin config')
 
       const subject = clip(args.subject, 2000)

@@ -25,15 +25,17 @@
 
 ## 配置
 
+模型菜单（输入框右侧的模型按钮）底部多一行「咨询顾问」：左边选顾问用的模型，右边开关。这两项对应 volatile 配置字段，改完立即生效，不重启插件。
+
 ```yaml
 - id: consultant
   name: '@local/dsh-consultant'
   config:
-    maxTokens: 2600        # 单次顾问回答上限
+    maxTokens: 2600        # 单次顾问回答上限（普通字段，改后需重载）
     timeoutMs: 180000      # 端到端超时
-    provider: deepseek     # 可选：不填就用当前会话路由
-    model: deepseek-chat   # 可选：与 provider 成对出现
 ```
+
+`enabled` / `provider` / `model` 由菜单写入 profile 的设置层，不要在 patch 里手写：关闭时 `consult` 直接返回「已关闭」，不发起模型请求。
 
 ## 限制
 

@@ -97,21 +97,27 @@ consult({
 
 ## 配置
 
-`cordis.patch.yml` 里的 `config`：
+最常用的三项就在输入框的模型菜单里：点模型按钮，菜单底部有「咨询顾问」一行 —— 左边是顾问使用的模型，右边是开关。
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `enabled` | `true` | 模型菜单里的开关。关掉后 `consult` 直接返回「已关闭」，不发模型请求 |
+| `provider` / `model` | `''` | 顾问自己的模型。留空 = 跟随会话模型 |
+| `maxTokens` | `2600` | 顾问单次输出上限 |
+| `timeoutMs` | `180000` | 单次调用超时（独立 abort） |
+
+`enabled`、`provider`、`model` 是 volatile 字段：在菜单里改完立刻生效，不重启插件。`maxTokens`、`timeoutMs` 属于普通字段，写在 profile 的 `cordis.patch.yml` 里：
 
 ```yaml
 - insert:
     - id: consultant
       name: '@local/dsh-consultant'
       config:
-        maxTokens: 2600       # 顾问单次输出上限
-        timeoutMs: 180000     # 单次调用超时（独立 abort）
-        provider: ''          # 留空 = 跟随当前会话模型
-        model: ''             # 留空 = 跟随当前会话模型
-        guidance: true        # false = 只留工具，不注入提示词段
+        maxTokens: 2600
+        timeoutMs: 180000
 ```
 
-路由优先级：显式 `provider`/`model` → 当前会话模型（`session.requestHeader().config`）→ profile 的 `agent-default-model`。都拿不到时工具直接报 `consult: no model route available ...`，不会静默返回空结论。
+路由优先级：模型菜单里选的 `provider`/`model` → 当前会话模型（`session.requestHeader().config`）→ profile 的 `agent-default-model`。都拿不到时工具直接报 `consult: no model route available ...`，不会静默返回空结论。
 
 ## 与 dsh-experimental-auto-review 的区别
 
