@@ -31,7 +31,10 @@ window.__ModuleLoader__.load({
       hint: zh ? '在模型菜单里开关顾问，或单独指定它的模型' : 'Toggle the advisor and pick its model here',
       failed: zh ? '保存失败：' : 'Save failed: ',
       empty: zh ? '没有可用模型' : 'No models available',
+      noNamespace: zh ? '未找到顾问设置节点' : 'Advisor settings node not found',
     }
+
+    const SETTINGS_ERROR = zh ? '设置读取失败：' : 'Settings read failed: '
 
     const styles = {
       wrap: { display: 'flex', flexDirection: 'column', gap: 6, padding: '6px 10px' },
@@ -73,24 +76,32 @@ window.__ModuleLoader__.load({
     /** The advisor switch and its model picker. */
     function ConsultantRow(props) {
       const { remote, locked, reportFailure } = props
-      const [config, setConfig] = React.useState(null)
+      const [config, setConfig] = React.useState({ enabled: true, provider: '', model: '' })
       const [groups, setGroups] = React.useState([])
       const [open, setOpen] = React.useState(false)
       const [pending, setPending] = React.useState(false)
       const [error, setError] = React.useState(null)
+      const [note, setNote] = React.useState(null)
 
       React.useEffect(() => {
         let alive = true
         const load = async () => {
           try {
+            if (!remote || !remote.settings) throw new Error('remote.settings is missing')
             const described = await remote.settings.describe()
             if (!alive) return
             if (!described || !described.ok) {
-              setError(TEXT.failed + ((described && described.error && described.error.message) || 'describe'))
+              setNote(SETTINGS_ERROR + ((described && described.error && described.error.message) || 'describe'))
               return
             }
-            const entry = (described.value.namespaces || []).find((item) => item.ns === NS)
-            if (!entry) return
+            const list = (described.value && described.value.namespaces) || []
+            const entry = list.find((item) => item.ns === NS)
+              || list.find((item) => typeof item.ns === 'string' && item.ns.endsWith('/' + NS))
+              || list.find((item) => typeof item.ns === 'string' && item.ns.includes(NS))
+            if (!entry) {
+              setNote(TEXT.noNamespace)
+              return
+            }
             const value = entry.value || {}
             setConfig({
               enabled: value.enabled !== false,
@@ -98,7 +109,7 @@ window.__ModuleLoader__.load({
               model: typeof value.model === 'string' ? value.model : '',
             })
           } catch (cause) {
-            if (alive) setError(TEXT.failed + (cause && cause.message ? cause.message : String(cause)))
+            if (alive) setNote(SETTINGS_ERROR + (cause && cause.message ? cause.message : String(cause)))
           }
           try {
             const catalog = await remote.session.modelCatalog()
@@ -116,6 +127,7 @@ window.__ModuleLoader__.load({
         setPending(true)
         setError(null)
         try {
+          if (!remote || !remote.settings) throw new Error('remote.settings is missing')
           const response = await remote.settings.update(NS, patch, undefined)
           if (!response || !response.ok) {
             throw new Error((response && response.error && response.error.message) || 'settings write failed')
@@ -174,38 +186,45 @@ window.__ModuleLoader__.load({
           )
         : null
 
-      return h('div', { style: styles.wrap, title: TEXT.hint },
-        h('div', { style: styles.row },
-          h('div', { style: styles.left },
-            h('span', { style: styles.label }, TEXT.label),
-            h('button', {
-              type: 'button',
-              disabled: busy,
-              style: styles.picker,
-              title: TEXT.pick,
-              onClick: () => { setOpen((value) => !value) },
-            }, h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, current),
-              h('span', { style: styles.caret }, open ? '▴' : '▾')),
+      try {
+        return h('div', { style: styles.wrap, title: TEXT.hint },
+          h('div', { style: styles.row },
+            h('div', { style: styles.left },
+              h('span', { style: styles.label }, TEXT.label),
+              h('button', {
+                type: 'button',
+                disabled: busy,
+                style: styles.picker,
+                title: TEXT.pick,
+                onClick: () => { setOpen((value) => !value) },
+              }, h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, current),
+                h('span', { style: styles.caret }, open ? '▴' : '▾')),
+            ),
+            toggle,
           ),
-          toggle,
-        ),
-        error ? h('div', { style: styles.error }, error) : null,
-        list,
-      )
+          error ? h('div', { style: styles.error }, error) : null,
+          !error && note ? h('div', { style: styles.empty }, note) : null,
+          list,
+        )
+      } catch (cause) {
+        return null
+      }
     }
 
     return {
       inject: ['slots'],
       apply(ctx) {
-        ctx.inject(['remote'], (scope) => {
-          scope.slots.inject('conversation.input.model.options', () => scope.slots.register(
-            {
-              name: 'conversation.input.model.options',
-              id: 'consultant',
-              inject: (sessionId) => ({ sessionId, remote: scope.remote }),
-            },
-            ConsultantRow,
-          ))
+        ctx.inject(['remote', 'remote.settings', 'remote.session'], (scope) => {
+          scope.slots.inject('conversation.input.model.options', () => {
+            return scope.slots.register(
+              {
+                name: 'conversation.input.model.options',
+                id: 'consultant',
+                inject: (sessionId) => ({ sessionId, remote: scope.remote }),
+              },
+              ConsultantRow,
+            )
+          })
         })
       },
     }

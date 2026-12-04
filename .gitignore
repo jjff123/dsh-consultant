@@ -7,3 +7,6 @@ Thumbs.db
 tmp/
 node_modules/
 .publish/
+
+# local debugging fixtures
+.probe/

@@ -233,15 +233,18 @@ function normalize(raw) {
   const confidence = typeof raw?.confidence === 'number' && Number.isFinite(raw.confidence)
     ? Math.min(1, Math.max(0, raw.confidence))
     : undefined
-  return {
+  const result = {
     verdict,
     headline: String(raw?.headline ?? '').trim(),
     answer: String(raw?.answer ?? '').trim(),
     findings,
     blind_spots: strings(raw?.blind_spots),
     next_actions: strings(raw?.next_actions),
-    confidence,
   }
+  // A JSON round trip is what the tool boundary does, so an undefined score
+  // must be absent rather than a key holding undefined.
+  if (confidence !== undefined) result.confidence = confidence
+  return result
 }
 
 /** Recover the JSON object from advisor text, tolerating fences and stray prose. */
@@ -262,7 +265,6 @@ function parseAdvice(text) {
     findings: [],
     blind_spots: [],
     next_actions: [],
-    confidence: undefined,
     unparsed: true,
   }
 }

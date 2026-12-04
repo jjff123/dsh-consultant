@@ -63,7 +63,7 @@ const plugin = payload.factory((spec) => {
 assert.deepEqual(plugin.inject, ['slots'])
 plugin.apply(ctx)
 
-assert.deepEqual(injectedServices, [['remote']])
+assert.deepEqual(injectedServices, [['remote', 'remote.settings', 'remote.session']])
 assert.deepEqual(injectedSlots, ['conversation.input.model.options'])
 assert.equal(registered.length, 1)
 const { definition, component } = registered[0]
@@ -75,8 +75,10 @@ assert.equal(props.sessionId, 'session-1')
 assert.equal(typeof props.remote, 'object')
 assert.equal(typeof component, 'function')
 
-// Rendering with the stub React: loading state renders nothing, only after a
-// settings read does the row exist. This is the shape check, not a UI test.
-assert.equal(component({ ...props, locked: false, reportFailure: () => {} }), null)
-
+// Rendering with the stub React: the row is present from the first paint and
+// carries the label, so a missing namespace shows as a note instead of an
+// invisible row.
+const tree = component({ ...props, locked: false, reportFailure: () => {} })
+assert.equal(typeof tree, 'object')
+assert.equal(tree.type, 'div')
 console.log('client wiring: ok')
